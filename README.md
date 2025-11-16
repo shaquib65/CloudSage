@@ -8,12 +8,12 @@ CloudSage continuously monitors API endpoints, detects performance anomalies usi
 
 ### Key Features
 
-- 🔍 **Real-time API Monitoring**: Continuous probing of API endpoints with configurable intervals
-- 📊 **Anomaly Detection**: Statistical-based anomaly detection using z-score analysis on latency metrics
-- 🔔 **Multi-channel Alerting**: Email and Slack notifications with configurable alert rules
-- 🤖 **AI-Powered Insights**: LLM-generated insights for detected anomalies using Google Gemini
-- 📈 **Comprehensive Dashboard**: Real-time visualization of metrics, anomalies, and alerts
-- ⚡ **Event-Driven Architecture**: Kafka-based message streaming for scalable, decoupled services
+- **Real-time API Monitoring**: Continuous probing of API endpoints with configurable intervals
+- **Anomaly Detection**: Statistical-based anomaly detection using z-score analysis on latency metrics
+- **Multi-channel Alerting**: Email and Slack notifications with configurable alert rules
+- **AI-Powered Insights**: LLM-generated insights for detected anomalies using Google Gemini
+- **Comprehensive Dashboard**: Real-time visualization of metrics, anomalies, and alerts
+- **Event-Driven Architecture**: Kafka-based message streaming for scalable, decoupled services
 
 ## Architecture
 
@@ -67,7 +67,6 @@ For detailed documentation, please refer to:
 - **[Backend README](Backend/README.md)** - Backend setup, API documentation, and service architecture
 - **[Frontend README](Frontend/README.md)** - Frontend setup, features, and development guide
 - **[Project Documentation](PROJECT_DOCUMENTATION.md)** - Comprehensive project documentation including architecture, data flow, and deployment details
-- **[Demo Guide](DEMO_GUIDE.md)** - Step-by-step guide for demonstrating the platform
 
 ## Tech Stack
 
