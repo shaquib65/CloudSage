@@ -1,0 +1,2 @@
+"""Tests for alert service."""
+

@@ -1,0 +1,228 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: cloudsage-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cloudsage
+      POSTGRES_PASSWORD: cloudsage_password
+      POSTGRES_DB: cloudsage_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - cloudsage_pgdata:/var/lib/postgresql/data
+      - ./DB/init:/docker-entrypoint-initdb.d
+    networks:
+      - cloudsage-net
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: cloudsage-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.admin
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - cloudsage-net
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: cloudsage-zookeeper
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - cloudsage-net
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: cloudsage-kafka
+    restart: unless-stopped
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - cloudsage-net
+
+  kafdrop:
+    image: obsidiandynamics/kafdrop:latest
+    container_name: cloudsage-kafdrop
+    restart: unless-stopped
+    depends_on:
+      - kafka
+    environment:
+      KAFKA_BROKERCONNECT: "kafka:9092"
+    ports:
+      - "9000:9000"
+    networks:
+      - cloudsage-net
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: cloudsage-mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web UI
+    networks:
+      - cloudsage-net
+
+  # ===========================
+  # Backend services (FastAPI)
+  # ===========================
+
+  config-service:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    container_name: cloudsage-config-service
+    restart: unless-stopped
+    env_file:
+      - ./Backend/.env
+    working_dir: /app/Backend/services/config_service
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    depends_on:
+      - postgres
+    ports:
+      - "8001:8001"
+    networks:
+      - cloudsage-net
+
+  probe-service:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    container_name: cloudsage-probe-service
+    restart: unless-stopped
+    env_file:
+      - ./Backend/.env
+    working_dir: /app/Backend/services/probe_service
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    depends_on:
+      - config-service
+      - kafka
+    ports:
+      - "8002:8002"
+    networks:
+      - cloudsage-net
+
+  metrics-service:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    container_name: cloudsage-metrics-service
+    restart: unless-stopped
+    env_file:
+      - ./Backend/.env
+    working_dir: /app/Backend/services/metrics_service
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    depends_on:
+      - postgres
+      - kafka
+    ports:
+      - "8003:8003"
+    networks:
+      - cloudsage-net
+
+  anomaly-service:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    container_name: cloudsage-anomaly-service
+    restart: unless-stopped
+    env_file:
+      - ./Backend/.env
+    working_dir: /app/Backend/services/anomaly_service
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8004"]
+    depends_on:
+      - postgres
+      - kafka
+    ports:
+      - "8004:8004"
+    networks:
+      - cloudsage-net
+
+  alert-service:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    container_name: cloudsage-alert-service
+    restart: unless-stopped
+    env_file:
+      - ./Backend/.env
+    working_dir: /app/Backend/services/alert_service
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8005"]
+    depends_on:
+      - postgres
+      - kafka
+      - config-service
+    ports:
+      - "8005:8005"
+    networks:
+      - cloudsage-net
+
+  insight-service:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    container_name: cloudsage-insight-service
+    restart: unless-stopped
+    env_file:
+      - ./Backend/.env
+    working_dir: /app/Backend/services/insight_service
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8006"]
+    depends_on:
+      - postgres
+      - kafka
+    ports:
+      - "8006:8006"
+    networks:
+      - cloudsage-net
+
+  gateway-service:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    container_name: cloudsage-gateway-service
+    restart: unless-stopped
+    env_file:
+      - ./Backend/.env
+    working_dir: /app/Backend/services/gateway_service
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]
+    depends_on:
+      - postgres
+      - config-service
+      - metrics-service
+      - anomaly-service
+      - alert-service
+      - insight-service
+    ports:
+      - "8010:8010"
+    networks:
+      - cloudsage-net
+
+volumes:
+  cloudsage_pgdata:
+
+networks:
+  cloudsage-net:
+    driver: bridge

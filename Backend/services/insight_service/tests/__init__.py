@@ -1,0 +1,2 @@
+"""Tests for insight service."""
+
